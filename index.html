@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101114">
+<title>TraceCam</title>
+<style>
+:root{color-scheme:dark;--bg:#090a0d;--panel:rgba(25,27,33,.94);--line:rgba(255,255,255,.13);--muted:#a6a9b2;--accent:#d9f36a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f7f7f8}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,.fileBtn{font:inherit;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.app{position:relative;width:100%;height:100dvh;overflow:hidden;background:#090a0d}
+.stage{position:absolute;inset:0;background:#090a0d;overflow:hidden;touch-action:none}
+#video{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;display:none}
+#placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#92959d;text-align:center;padding:30px}
+#placeholder svg{opacity:.7}#placeholder strong{color:#e6e7ea;font-size:17px}#placeholder small{font-size:13px;line-height:1.5;max-width:250px}
+#overlay{position:absolute;left:50%;top:50%;width:min(72vw,330px);height:auto;max-height:75%;object-fit:contain;transform:translate(-50%,-50%);transform-origin:center;opacity:.55;display:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.topbar{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 10px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.brand,.status{pointer-events:auto;background:rgba(14,15,19,.68);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:10px 14px;box-shadow:0 6px 24px #0003}
+.brand{font-size:18px;font-weight:800;letter-spacing:-.6px}.brand span{color:var(--accent)}
+.status{font-size:11px;color:#d4d6dc;display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#777}
+#hint{position:absolute;z-index:2;left:50%;bottom:calc(env(safe-area-inset-bottom) + 105px);transform:translateX(-50%);font-size:11px;color:#fff;background:#0009;padding:8px 13px;border-radius:20px;white-space:nowrap;pointer-events:none;transition:opacity .25s}
+#lockedBanner{display:none;position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(-50%);background:var(--accent);color:#151711;border-radius:20px;padding:8px 13px;font-size:11px;font-weight:800;box-shadow:0 5px 20px #0005}
+.bottomBar{position:absolute;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;align-items:center;gap:10px}
+.action{border:1px solid var(--line);background:rgba(24,26,32,.88);color:#f4f4f5;border-radius:17px;min-height:52px;padding:0 16px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 25px #0004;transition:transform .13s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.action:active,.action.pressed,.fileBtn:active{transform:scale(.94);background:rgba(65,69,79,.96);box-shadow:0 3px 10px #0005}
+.action.primary,.fileBtn.primary{background:var(--accent);border-color:var(--accent);color:#171a0d}
+.action.primary:active,.action.primary.pressed{background:#c9e45c}
+#cameraBtn{flex:1}
+#settingsBtn{width:54px;padding:0;font-size:21px}
+.fileBtn{flex:1;border:1px solid var(--line);background:rgba(24,26,32,.88);color:#f4f4f5;border-radius:17px;min-height:52px;padding:0 14px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 25px #0004;transition:transform .13s ease}
+#file{display:none}
+.settingsBubble{position:absolute;z-index:10;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 78px);background:var(--panel);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:17px 17px 15px;box-shadow:0 16px 55px #0009;backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);transform:translateY(14px) scale(.97);transform-origin:bottom center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,transform .24s cubic-bezier(.2,.8,.2,1),visibility .2s}
+.settingsBubble.open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1)}
+.bubbleHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.bubbleTitle{font-size:14px;font-weight:800;letter-spacing:.1px}
+.closeBtn{width:30px;height:30px;border:0;border-radius:50%;background:#ffffff12;color:#eee;font-size:18px;display:grid;place-items:center}
+.sliderBlock{margin:12px 0 15px}
+.sliderHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.label{font-size:12px;color:#c3c6ce;font-weight:650}.value{font-size:12px;color:var(--accent);font-weight:750;font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);height:22px;margin:0;cursor:pointer}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.controls button{border:1px solid var(--line);background:#ffffff0b;color:#f4f4f5;border-radius:14px;min-height:52px;padding:7px 3px;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .13s ease,background .15s ease,border-color .15s ease}
+.controls button:active,.controls button.pressed{transform:scale(.93);background:#ffffff1b}
+.controls button.active{border-color:var(--accent);color:var(--accent);background:#d9f36a12}
+.sym{font-size:17px;line-height:1}
+.help{font-size:10px;color:#8f929b;text-align:center;line-height:1.4;margin-top:12px}
+@media(min-width:650px){.bottomBar{max-width:600px;left:50%;right:auto;width:calc(100% - 32px);transform:translateX(-50%)}.settingsBubble{max-width:600px;left:50%;right:auto;width:calc(100% - 32px);transform:translate(-50%,14px) scale(.97)}.settingsBubble.open{transform:translate(-50%,0) scale(1)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="stage" id="stage">
+    <video id="video" autoplay muted playsinline></video>
+    <div id="placeholder">
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M14 4h-4L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+      <strong>Your tracing workspace</strong><small>Start the camera, then import a picture to line it up over your paper.</small>
+    </div>
+    <img id="overlay" alt="Tracing reference">
+    <div id="lockedBanner">✓ POSITION LOCKED</div>
+    <div id="hint">Drag to move · Pinch to resize · Twist to rotate</div>
+  </main>
+
+  <div class="topbar">
+    <div class="brand">Trace<span>Cam</span></div>
+    <div class="status"><i class="dot" id="dot"></i><span id="statusText">Camera off</span></div>
+  </div>
+
+  <section class="settingsBubble" id="settingsBubble" aria-hidden="true">
+    <div class="bubbleHead">
+      <div class="bubbleTitle">Image settings</div>
+      <button class="closeBtn" id="closeSettings" aria-label="Close settings">×</button>
+    </div>
+    <div class="sliderBlock">
+      <div class="sliderHead"><label class="label" for="opacity">Transparency</label><output class="value" id="opacityValue">55%</output></div>
+      <input id="opacity" type="range" min="5" max="100" value="55">
+    </div>
+    <div class="sliderBlock">
+      <div class="sliderHead"><label class="label" for="size">Image size</label><output class="value" id="sizeValue">100%</output></div>
+      <input id="size" type="range" min="25" max="250" value="100">
+    </div>
+    <div class="controls">
+      <button id="lockBtn"><span class="sym">◇</span><span>Lock image</span></button>
+      <button id="resetBtn"><span class="sym">↺</span><span>Reset</span></button>
+      <button id="rotateBtn"><span class="sym">⟳</span><span>Rotate 90°</span></button>
+      <button id="flipBtn"><span class="sym">⇋</span><span>Flip</span></button>
+    </div>
+    <div class="help">Move the image with one finger. Pinch with two fingers to resize and rotate.</div>
+  </section>
+
+  <div class="bottomBar">
+    <button class="action primary" id="cameraBtn">◉ <span>Start camera</span></button>
+    <label class="fileBtn" for="file">＋ <span>Import image</span></label>
+    <input id="file" type="file" accept="image/*">
+    <button class="action" id="settingsBtn" aria-label="Open image settings" aria-expanded="false">☷</button>
+  </div>
+</div>
+
+<script>
+const video=document.querySelector('#video'),stage=document.querySelector('#stage'),overlay=document.querySelector('#overlay');
+const placeholder=document.querySelector('#placeholder'),cameraBtn=document.querySelector('#cameraBtn');
+const statusText=document.querySelector('#statusText'),dot=document.querySelector('#dot');
+const opacity=document.querySelector('#opacity'),opacityValue=document.querySelector('#opacityValue');
+const size=document.querySelector('#size'),sizeValue=document.querySelector('#sizeValue');
+const lockBtn=document.querySelector('#lockBtn'),lockedBanner=document.querySelector('#lockedBanner');
+const settingsBubble=document.querySelector('#settingsBubble'),settingsBtn=document.querySelector('#settingsBtn');
+let stream=null,locked=false,scale=1,rotation=0,x=0,y=0,flip=false;
+let pointers=new Map(),gesture=null;
+
+function haptic(){
+  // Vibration is supported on some browsers/devices; iOS Safari currently ignores this API.
+  if(navigator.vibrate) navigator.vibrate(8);
+}
+function pressFeedback(el){
+  el.classList.add('pressed');
+  window.setTimeout(()=>el.classList.remove('pressed'),150);
+}
+document.querySelectorAll('button,.fileBtn').forEach(el=>{
+  el.addEventListener('pointerdown',()=>{pressFeedback(el);haptic()},{passive:true});
+});
+function updateOverlay(){
+  if(!overlay.naturalWidth)return;
+  overlay.style.left=`calc(50% + ${x}px)`;
+  overlay.style.top=`calc(50% + ${y}px)`;
+  overlay.style.width=`${Math.min(250,Math.max(25,scale*100))}%`;
+  overlay.style.maxHeight='none';
+  overlay.style.transform=`translate(-50%,-50%) rotate(${rotation}deg) scaleX(${flip?-1:1})`;
+  overlay.style.opacity=opacity.value/100;
+  opacityValue.textContent=opacity.value+'%';
+  sizeValue.textContent=Math.round(scale*100)+'%';
+  if(Number(size.value)!==Math.round(scale*100))size.value=Math.round(scale*100);
+}
+async function startCamera(){
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+    video.style.display='none';placeholder.style.display='flex';
+    cameraBtn.innerHTML='◉ <span>Start camera</span>';
+    statusText.textContent='Camera off';dot.style.background='#777';return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia){alert('Camera access needs Safari on an HTTPS website.');return;}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    video.srcObject=stream;video.style.display='block';placeholder.style.display='none';
+    cameraBtn.innerHTML='◉ <span>Stop camera</span>';
+    statusText.textContent='Camera live';dot.style.background='#d9f36a';
+    await video.play();
+  }catch(e){
+    stream=null;
+    alert('Could not start the camera. Allow camera access in Safari settings and try again.');
+  }
+}
+cameraBtn.addEventListener('click',startCamera);
+document.querySelector('#file').addEventListener('change',e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  if(overlay.src.startsWith('blob:'))URL.revokeObjectURL(overlay.src);
+  overlay.src=URL.createObjectURL(file);
+  overlay.onload=()=>{overlay.style.display='block';scale=1;x=0;y=0;rotation=0;flip=false;size.value=100;updateOverlay();document.querySelector('#hint').style.opacity='1';};
+  e.target.value='';
+});
+opacity.addEventListener('input',updateOverlay);
+size.addEventListener('input',()=>{scale=Number(size.value)/100;updateOverlay()});
+
+function setSettings(open){
+  settingsBubble.classList.toggle('open',open);
+  settingsBubble.setAttribute('aria-hidden',String(!open));
+  settingsBtn.setAttribute('aria-expanded',String(open));
+}
+settingsBtn.addEventListener('click',()=>setSettings(!settingsBubble.classList.contains('open')));
+document.querySelector('#closeSettings').addEventListener('click',()=>setSettings(false));
+
+lockBtn.addEventListener('click',()=>{
+  locked=!locked;lockBtn.classList.toggle('active',locked);
+  lockBtn.innerHTML=`<span class="sym">${locked?'🔒':'◇'}</span><span>${locked?'Unlock image':'Lock image'}</span>`;
+  lockedBanner.style.display=locked?'block':'none';
+});
+document.querySelector('#resetBtn').addEventListener('click',()=>{
+  x=0;y=0;scale=1;rotation=0;flip=false;size.value=100;opacity.value=55;updateOverlay();
+});
+document.querySelector('#rotateBtn').addEventListener('click',()=>{rotation=(rotation+90)%360;updateOverlay()});
+document.querySelector('#flipBtn').addEventListener('click',()=>{flip=!flip;updateOverlay()});
+
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function angle(a,b){return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}
+stage.addEventListener('pointerdown',e=>{
+  if(locked||overlay.style.display==='none')return;
+  stage.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1)gesture={kind:'move',startX:e.clientX,startY:e.clientY,origX:x,origY:y};
+  else if(pointers.size===2){
+    const pts=[...pointers.values()];
+    gesture={kind:'multi',dist:distance(pts[0],pts[1]),angle:angle(pts[0],pts[1]),scale,rotation};
+  }
+});
+stage.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId)||locked||!gesture)return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1&&gesture.kind==='move'){
+    x=gesture.origX+e.clientX-gesture.startX;y=gesture.origY+e.clientY-gesture.startY;updateOverlay();
+  }else if(pointers.size===2){
+    const pts=[...pointers.values()],d=distance(pts[0],pts[1]),a=angle(pts[0],pts[1]);
+    scale=Math.min(2.5,Math.max(.25,gesture.scale*d/Math.max(1,gesture.dist)));
+    rotation=gesture.rotation+(a-gesture.angle);updateOverlay();
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size===0)gesture=null;
+  else if(pointers.size===1){const p=[...pointers.values()][0];gesture={kind:'move',startX:p.x,startY:p.y,origX:x,origY:y};}
+}
+stage.addEventListener('pointerup',endPointer);
+stage.addEventListener('pointercancel',endPointer);
+updateOverlay();
+</script>
+</body>
+</html>
