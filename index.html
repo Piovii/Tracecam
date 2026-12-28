@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101114">
+<title>TraceCam</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#1b1d22;--line:#30333b;--muted:#a6a9b2;--accent:#d9f36a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f7f7f8}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.app{height:100dvh;display:flex;flex-direction:column;max-width:760px;margin:auto}
+header{height:58px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #25272d;background:#141519}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.6px}.brand span{color:var(--accent)}
+.status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#777}
+.stage{position:relative;flex:1;min-height:0;background:#090a0c;overflow:hidden;touch-action:none}
+#video{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;display:none}
+#placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#92959d;text-align:center;padding:30px}
+#placeholder svg{opacity:.7}#placeholder strong{color:#e6e7ea;font-size:16px}#placeholder small{font-size:12px;line-height:1.5;max-width:230px}
+#overlay{position:absolute;left:50%;top:50%;width:min(72vw,330px);height:auto;max-height:75%;object-fit:contain;transform:translate(-50%,-50%);transform-origin:center;opacity:.55;display:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11px;color:#fff;background:#0009;padding:8px 12px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#lockedBanner{display:none;position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#d9f36a;color:#151711;border-radius:20px;padding:7px 12px;font-size:11px;font-weight:750}
+.panel{flex:none;background:var(--bg);padding:13px 16px calc(13px + env(safe-area-inset-bottom));border-top:1px solid #292b31;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:9px}.row.spread{justify-content:space-between}
+button,.fileBtn{border:1px solid var(--line);background:var(--panel);color:#f4f4f5;border-radius:13px;min-height:43px;padding:0 13px;font-size:13px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+button:active,.fileBtn:active{transform:scale(.98)}button.primary,.fileBtn.primary{background:var(--accent);border-color:var(--accent);color:#171a0d}
+button.active{border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.4}
+.fileBtn{flex:1}#file{display:none}
+.iconBtn{width:45px;padding:0;font-size:17px}
+.label{font-size:12px;color:#b8bbc3;font-weight:650}.value{font-size:12px;color:#fff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:22px;margin:0}
+.sliderWrap{flex:1;display:flex;flex-direction:column;gap:5px}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.controls button{padding:0 5px;font-size:11px;min-height:45px;flex-direction:column;gap:3px}
+.controls .sym{font-size:16px;line-height:1}
+.help{font-size:10px;color:#858993;text-align:center;line-height:1.35}
+@media(min-width:600px){.panel{padding:16px 24px 20px}.stage{border-left:1px solid #222;border-right:1px solid #222}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="brand">Trace<span>Cam</span></div><div class="status"><i class="dot" id="dot"></i><span id="statusText">Camera off</span></div></header>
+<main class="stage" id="stage">
+<video id="video" autoplay muted playsinline></video>
+<div id="placeholder">
+<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M14 4h-4L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+<strong>Your tracing workspace</strong><small>Start the camera, then import a picture to line it up over your paper.</small>
+</div>
+<img id="overlay" alt="Tracing reference">
+<div id="lockedBanner">✓ POSITION LOCKED</div>
+<div id="hint">Drag to move · Pinch to resize · Twist to rotate</div>
+</main>
+<section class="panel">
+<div class="row">
+<button class="primary" id="cameraBtn" style="flex:1">◉ Start camera</button>
+<label class="fileBtn" for="file">＋ Import image</label><input id="file" type="file" accept="image/*">
+</div>
+<div class="row">
+<div class="sliderWrap"><div class="row spread"><span class="label">Transparency</span><span class="value" id="opacityValue">55%</span></div><input id="opacity" type="range" min="5" max="100" value="55"></div>
+</div>
+<div class="row">
+<div class="sliderWrap"><div class="row spread"><span class="label">Image size</span><span class="value" id="sizeValue">100%</span></div><input id="size" type="range" min="25" max="250" value="100"></div>
+</div>
+<div class="controls">
+<button id="lockBtn"><span class="sym">◇</span><span>Lock image</span></button>
+<button id="resetBtn"><span class="sym">↺</span><span>Reset</span></button>
+<button id="rotateBtn"><span class="sym">⟳</span><span>Rotate 90°</span></button>
+<button id="flipBtn"><span class="sym">⇋</span><span>Flip</span></button>
+</div>
+<div class="help">Tip: place your phone above the paper and adjust the overlay until the lines match.</div>
+</section>
+</div>
+<script>
+const video=document.querySelector('#video'), stage=document.querySelector('#stage'), overlay=document.querySelector('#overlay');
+const placeholder=document.querySelector('#placeholder'), cameraBtn=document.querySelector('#cameraBtn');
+const statusText=document.querySelector('#statusText'), dot=document.querySelector('#dot');
+const opacity=document.querySelector('#opacity'), opacityValue=document.querySelector('#opacityValue');
+const size=document.querySelector('#size'), sizeValue=document.querySelector('#sizeValue');
+const lockBtn=document.querySelector('#lockBtn'), lockedBanner=document.querySelector('#lockedBanner');
+let stream=null, locked=false, scale=1, rotation=0, x=0, y=0, flip=false, baseWidth=0, baseHeight=0;
+let pointers=new Map(), gesture=null;
+function updateOverlay(){
+  if(!overlay.naturalWidth)return;
+  overlay.style.left=`calc(50% + ${x}px)`;overlay.style.top=`calc(50% + ${y}px)`;
+  overlay.style.width=`${Math.min(250,Math.max(25,scale*100))}%`;
+  overlay.style.maxHeight='none';
+  overlay.style.transform=`translate(-50%,-50%) rotate(${rotation}deg) scaleX(${flip?-1:1})`;
+  opacityValue.textContent=opacity.value+'%';overlay.style.opacity=opacity.value/100;
+  sizeValue.textContent=Math.round(scale*100)+'%';size.value=Math.round(scale*100);
+}
+async function startCamera(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.display='none';placeholder.style.display='flex';cameraBtn.textContent='◉ Start camera';statusText.textContent='Camera off';dot.style.background='#777';return}
+  if(!navigator.mediaDevices?.getUserMedia){alert('Camera access needs Safari on an HTTPS website.');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    video.srcObject=stream;video.style.display='block';placeholder.style.display='none';
+    cameraBtn.textContent='◉ Stop camera';statusText.textContent='Camera live';dot.style.background='#d9f36a';
+    await video.play();
+  }catch(e){alert('Could not start the camera. Allow camera access in Safari settings and try again.');}
+}
+cameraBtn.addEventListener('click',startCamera);
+document.querySelector('#file').addEventListener('change',e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ if(overlay.src.startsWith('blob:'))URL.revokeObjectURL(overlay.src);
+ overlay.src=URL.createObjectURL(file);overlay.onload=()=>{overlay.style.display='block';scale=1;x=0;y=0;rotation=0;flip=false;size.value=100;updateOverlay()};
+ e.target.value='';
+});
+opacity.addEventListener('input',updateOverlay);
+size.addEventListener('input',()=>{scale=Number(size.value)/100;updateOverlay()});
+lockBtn.addEventListener('click',()=>{locked=!locked;lockBtn.classList.toggle('active',locked);lockBtn.innerHTML=`<span class="sym">${locked?'🔒':'◇'}</span><span>${locked?'Unlock image':'Lock image'}</span>`;lockedBanner.style.display=locked?'block':'none';});
+document.querySelector('#resetBtn').addEventListener('click',()=>{x=0;y=0;scale=1;rotation=0;flip=false;size.value=100;updateOverlay()});
+document.querySelector('#rotateBtn').addEventListener('click',()=>{rotation=(rotation+90)%360;updateOverlay()});
+document.querySelector('#flipBtn').addEventListener('click',()=>{flip=!flip;updateOverlay()});
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function angle(a,b){return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI}
+stage.addEventListener('pointerdown',e=>{
+ if(locked||overlay.style.display==='none')return;
+ stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1)gesture={kind:'move',startX:e.clientX,startY:e.clientY,origX:x,origY:y};
+ else if(pointers.size===2){const pts=[...pointers.values()];gesture={kind:'multi',dist:distance(pts[0],pts[1]),angle:angle(pts[0],pts[1]),scale,rotation};}
+});
+stage.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId)||locked||!gesture)return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1&&gesture.kind==='move'){x=gesture.origX+e.clientX-gesture.startX;y=gesture.origY+e.clientY-gesture.startY;updateOverlay()}
+ else if(pointers.size===2){const pts=[...pointers.values()];const d=distance(pts[0],pts[1]);const a=angle(pts[0],pts[1]);scale=Math.min(2.5,Math.max(.25,gesture.scale*d/Math.max(1,gesture.dist)));rotation=gesture.rotation+(a-gesture.angle);updateOverlay()}
+});
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size===0)gesture=null;else if(pointers.size===1){const p=[...pointers.values()][0];gesture={kind:'move',startX:p.x,startY:p.y,origX:x,origY:y}}}
+stage.addEventListener('pointerup',endPointer);stage.addEventListener('pointercancel',endPointer);
+updateOverlay();
+</script>
+</body>
+</html>
